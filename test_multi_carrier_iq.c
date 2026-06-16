@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -87,15 +88,16 @@ static void test_basic_three_frequency(void)
         return;
     }
     
-    /* 生成信号 */
+    clock_t t1 = clock();
     if (mc_generate_iq(gen, output) != MC_OK) {
         printf("Error: Failed to generate signal\n");
         free(output);
         mc_destroy(gen);
         return;
     }
-    
-    /* 保存为CSV */
+    clock_t t2 = clock();
+    printf("Time: %.2f ms\n", (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC);
+
     save_iq_csv("test1_three_freq_iq.csv", output, num_samples, sample_rate, frequencies, 3);
     
     /* 显示前10个采样值 */
@@ -120,12 +122,12 @@ static void test_ofdm_like(void)
     
     uint32_t sample_rate = 800000000;
     uint32_t num_samples = sample_rate/25000;
-    uint32_t num_carriers = 8;
+    uint32_t num_carriers = 800;
     
     /* 创建8个子载波 */
     mc_frequency_t *frequencies = (mc_frequency_t *)malloc(sizeof(mc_frequency_t) * num_carriers);
     for (uint32_t i = 0; i < num_carriers; i++) {
-        frequencies[i].freq_hz = 100000000.0f + i * 5000000.0f;    /* 1k, 1.5k, 2k, ... */
+        frequencies[i].freq_hz = 10000000.0f + i * 500000.0f;    /* 1k, 1.5k, 2k, ... */
         frequencies[i].amplitude = 1.0f / num_carriers;   /* 平均分配幅度 */
         frequencies[i].phase_rad = (float)i *i/ num_carriers * M_PI; /* 均匀分布初始相位 */
     }
@@ -154,7 +156,11 @@ static void test_ofdm_like(void)
     
     /* 生成OFDM信号 */
     printf("Generating OFDM-like signal with %u carriers...\n", num_carriers);
+    clock_t t1 = clock();
     mc_generate_iq(gen, output);
+    clock_t t2 = clock();
+    printf("Time: %.2f ms\n", (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC);
+
     save_iq_csv("test4_ofdm_signal_iq.csv", output, num_samples, sample_rate, frequencies, num_carriers);
     
     printf("Carriers:\n");
