@@ -48,7 +48,7 @@ int main(int argc, char *argv[])
 {
     printf("=== LUT vs IFFT Comparison ===\n");
     
-    uint32_t sample_rate = 800000000;
+    uint32_t sample_rate = 2400u*1000000u;
     uint32_t fft_size = sample_rate / 25000;
     uint32_t num_carriers = 800;
     uint32_t i;

@@ -117,7 +117,7 @@ def plot_comparison():
     complex_ifft = i_ifft + 1j * q_ifft
     fft_lut = 20 * np.log10(np.abs(np.fft.fft(complex_lut)) + 1e-12)
     fft_ifft = 20 * np.log10(np.abs(np.fft.fft(complex_ifft)) + 1e-12)
-    freqs = np.fft.fftshift(np.fft.fftfreq(n, 1.0/sr))
+    freqs = np.fft.fftfreq(n, 1.0/sr)
     ax.plot(np.fft.fftshift(freqs), np.fft.fftshift(fft_lut), 'b-', linewidth=0.6, label='LUT')
     ax.plot(np.fft.fftshift(freqs), np.fft.fftshift(fft_ifft), 'r--', linewidth=0.6, label='IFFT')
     ax.set_xlabel('Frequency (Hz)')
