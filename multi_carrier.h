@@ -38,6 +38,7 @@ typedef struct {
 typedef struct {
     float freq_hz;      /**< 频率(Hz) */
     float amplitude;    /**< 幅度(0.0~1.0) */
+    float phase_rad;    /**< 初始相位(弧度) */
 } mc_frequency_t;
 
 /**

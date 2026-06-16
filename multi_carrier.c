@@ -517,7 +517,7 @@ mc_error_t mc_create(mc_generator_t **gen, const mc_config_t *config)
     memcpy(g->frequencies, config->frequencies, sizeof(mc_frequency_t) * config->num_frequencies);
     
     for (i = 0; i < config->num_frequencies; i++) {
-        g->phases[i] = 0.0f;
+        g->phases[i] = config->frequencies[i].phase_rad;
     }
     
     *gen = g;
@@ -641,9 +641,9 @@ mc_error_t mc_update_frequencies(mc_generator_t *gen, const mc_frequency_t *freq
     /* 复制新频率 */
     memcpy(new_frequencies, frequencies, sizeof(mc_frequency_t) * num_frequencies);
     
-    /* 初始化相位 */
+    /* 初始化相位 (使用配置的初始相位) */
     for (i = 0; i < num_frequencies; i++) {
-        new_phases[i] = 0.0f;
+        new_phases[i] = frequencies[i].phase_rad;
     }
     
     /* 释放旧数据 */
@@ -683,7 +683,7 @@ mc_error_t mc_reset(mc_generator_t *gen)
     }
     
     for (i = 0; i < gen->num_frequencies; i++) {
-        gen->phases[i] = 0.0f;
+        gen->phases[i] = gen->frequencies[i].phase_rad;
     }
     
     return MC_OK;

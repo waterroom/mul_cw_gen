@@ -8,7 +8,7 @@ import sys
 import pathlib
 import numpy as np
 import matplotlib
-matplotlib.use('Agg')
+# matplotlib.use('Agg')  # 注释掉以启用交互模式
 import matplotlib.pyplot as plt
 
 def read_iq_csv(csv_file):
@@ -166,6 +166,7 @@ def plot_iq_signal(csv_file):
     plt.tight_layout()
     plt.savefig(output_file, dpi=100)
     print(f"Saved: {output_file}")
+    plt.show()
     plt.close()
     
     return True

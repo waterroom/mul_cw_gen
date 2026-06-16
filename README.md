@@ -32,6 +32,7 @@ typedef struct {
 typedef struct {
     float freq_hz;
     float amplitude;
+    float phase_rad;    /* 初始相位(弧度) */
 } mc_frequency_t;
 
 typedef struct {
@@ -79,8 +80,8 @@ python plot_multi_carrier_iq.py
 
 int main(void) {
     mc_frequency_t freqs[] = {
-        {1000.0f, 0.5f},
-        {2000.0f, 0.3f},
+        {1000.0f, 0.5f, 0.0f},          /* 1kHz, 幅度0.5, 初始相位0 */
+        {2000.0f, 0.3f, M_PI / 4.0f},   /* 2kHz, 幅度0.3, 初始相位45° */
     };
 
     mc_config_t config = {
