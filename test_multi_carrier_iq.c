@@ -171,7 +171,10 @@ int main(int argc, char *argv[])
         free(frequencies); free(lut_output); free(lut_i16); free(freq_domain); free(ifft_output);
         return 1;
     }
+    t1 = clock();
     mc_generate_ifft_iq_i16(freq_domain, ifft_i16, fft_size);
+    t2 = clock();
+    double ifft_i16_time = (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC;
     
     /* ---- Compare ---- */
     float max_diff = 0.0f;
@@ -182,8 +185,8 @@ int main(int argc, char *argv[])
         if (dq > max_diff) max_diff = dq;
     }
     
-    printf("\nLUT  float time: %.2f ms  int16 time: %.2f ms\n", lut_time, lut_i16_time);
-    printf("IFFT float time: %.2f ms\n", ifft_time);
+    printf("\nLUT  float: %.2f ms  int16: %.2f ms\n", lut_time, lut_i16_time);
+    printf("IFFT float: %.2f ms  int16: %.2f ms\n", ifft_time, ifft_i16_time);
     if (ifft_time > 0.0) {
         printf("Speedup: %.1fx\n", lut_time / ifft_time);
     }
