@@ -175,10 +175,6 @@ def main():
     # 要绘制的文件列表
     csv_files = [
         'test1_three_freq_iq.csv',
-        'test2_frame1_4khz_iq.csv',
-        'test2_frame2_8khz_iq.csv',
-        'test3_frame1_1khz_iq.csv',
-        'test3_frame2_2khz_iq.csv',
         'test4_ofdm_signal_iq.csv',
     ]
     

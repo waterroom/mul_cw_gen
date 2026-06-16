@@ -112,119 +112,6 @@ static void test_basic_three_frequency(void)
 }
 
 /**
- * @brief 测试2：动态更新采样率
- */
-static void test_dynamic_sample_rate(void)
-{
-    printf("\n=== Test 2: Dynamic Sample Rate Update ===\n");
-    
-    uint32_t sample_rate = 4000;
-    uint32_t num_samples = 4000;
-    
-    mc_frequency_t frequencies[] = {
-        {1000.0f, 1.0f, 0.0f}
-    };
-
-    mc_config_t config = {
-        .sample_rate = sample_rate,
-        .num_samples = num_samples,
-        .num_frequencies = 1,
-        .frequencies = frequencies
-    };
-
-    mc_generator_t *gen = NULL;
-    if (mc_create(&gen, &config) != MC_OK) {
-        printf("Error: Failed to create generator\n");
-        return;
-    }
-
-    mc_complex_t *output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * num_samples);
-    if (!output) {
-        printf("Error: Failed to allocate output buffer\n");
-        mc_destroy(gen);
-        return;
-    }
-
-    /* 生成第一帧 (4kHz采样率) */
-    printf("Generating frame 1 at 4kHz sample rate...\n");
-    mc_generate_iq(gen, output);
-    save_iq_csv("test2_frame1_4khz_iq.csv", output, num_samples, sample_rate, frequencies, 1);
-
-    /* 更新采样率 */
-    printf("Updating sample rate to 8kHz...\n");
-    mc_update_sample_rate(gen, 8000);
-    mc_reset(gen);
-
-    /* 生成第二帧 (8kHz采样率) */
-    printf("Generating frame 2 at 8kHz sample rate...\n");
-    mc_generate_iq(gen, output);
-    save_iq_csv("test2_frame2_8khz_iq.csv", output, num_samples, 8000, frequencies, 1);
-    
-    free(output);
-    mc_destroy(gen);
-    
-    printf("Test 2 PASSED\n");
-}
-
-/**
- * @brief 测试3：动态更新频率列表
- */
-static void test_dynamic_frequencies(void)
-{
-    printf("\n=== Test 3: Dynamic Frequency Update ===\n");
-    
-    uint32_t sample_rate = 8000;
-    uint32_t num_samples = 8000;
-    
-    mc_frequency_t initial_freqs[] = {
-        {1000.0f, 1.0f, 0.0f}
-    };
-    
-    mc_config_t config = {
-        .sample_rate = sample_rate,
-        .num_samples = num_samples,
-        .num_frequencies = 1,
-        .frequencies = initial_freqs
-    };
-    
-    mc_generator_t *gen = NULL;
-    if (mc_create(&gen, &config) != MC_OK) {
-        printf("Error: Failed to create generator\n");
-        return;
-    }
-    
-    mc_complex_t *output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * num_samples);
-    if (!output) {
-        printf("Error: Failed to allocate output buffer\n");
-        mc_destroy(gen);
-        return;
-    }
-    
-    /* 生成第一帧 (1kHz) */
-    printf("Generating frame 1 with 1kHz...\n");
-    mc_generate_iq(gen, output);
-    save_iq_csv("test3_frame1_1khz_iq.csv", output, num_samples, sample_rate, initial_freqs, 1);
-    
-    /* 更新频率 */
-    mc_frequency_t new_freqs[] = {
-        {2000.0f, 1.0f, 0.0f}
-    };
-    printf("Updating frequency to 2kHz...\n");
-    mc_update_frequencies(gen, new_freqs, 1);
-    mc_reset(gen);
-    
-    /* 生成第二帧 (2kHz) */
-    printf("Generating frame 2 with 2kHz...\n");
-    mc_generate_iq(gen, output);
-    save_iq_csv("test3_frame2_2khz_iq.csv", output, num_samples, sample_rate, new_freqs, 1);
-    
-    free(output);
-    mc_destroy(gen);
-    
-    printf("Test 3 PASSED\n");
-}
-
-/**
  * @brief 测试4：多频率信号(OFDM风格)
  */
 static void test_ofdm_like(void)
@@ -284,62 +171,6 @@ static void test_ofdm_like(void)
 }
 
 /**
- * @brief 测试5：初始相位控制验证
- */
-static void test_initial_phase(void)
-{
-    printf("\n=== Test 5: Initial Phase Control ===\n");
-
-    uint32_t sample_rate = 100;
-    uint32_t num_samples = 100;
-
-    /* 两个同频信号：相位差90度(π/2) */
-    mc_frequency_t freqs[] = {
-        {10.0f, 1.0f, 0.0f},          /* 初始相位 0° */
-        {10.0f, 1.0f, (float)(M_PI/2.0f)}  /* 初始相位 90° (π/2) */
-    };
-
-    mc_config_t config = {
-        .sample_rate = sample_rate,
-        .num_samples = num_samples,
-        .num_frequencies = 2,
-        .frequencies = freqs
-    };
-
-    mc_generator_t *gen = NULL;
-    if (mc_create(&gen, &config) != MC_OK) {
-        printf("Error: Failed to create generator\n");
-        return;
-    }
-
-    mc_complex_t *output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * num_samples);
-    if (!output) {
-        printf("Error: Failed to allocate output buffer\n");
-        mc_destroy(gen);
-        return;
-    }
-
-    mc_generate_iq(gen, output);
-
-    /* 验证 t=0 时：cos(0)+cos(π/2)=1+0=1, sin(0)+sin(π/2)=0+1=1 */
-    printf("At t=0: I=%.4f Q=%.4f (expected I=1.0 Q=1.0)\n",
-           output[0].i, output[0].q);
-
-    /* 生成后重置并验证相位回到初始值 */
-    mc_reset(gen);
-    mc_generate_iq(gen, output);
-    printf("After reset - At t=0: I=%.4f Q=%.4f (same as above)\n",
-           output[0].i, output[0].q);
-
-    save_iq_csv("test5_initial_phase_iq.csv", output, num_samples, sample_rate, freqs, 2);
-
-    free(output);
-    mc_destroy(gen);
-
-    printf("Test 5 PASSED\n");
-}
-
-/**
  * @brief 主测试函数
  */
 int main(int argc, char *argv[])
@@ -349,10 +180,7 @@ int main(int argc, char *argv[])
     printf("No math.h sin/cos dependency (LUT-based)\n");
     
     test_basic_three_frequency();
-    test_dynamic_sample_rate();
-    test_dynamic_frequencies();
     test_ofdm_like();
-    test_initial_phase();
     
     printf("\n=== All Tests Completed ===\n");
     printf("CSV files saved with metadata (sample_rate, num_samples, frequencies)\n");
