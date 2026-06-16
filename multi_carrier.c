@@ -736,3 +736,76 @@ mc_error_t mc_generate_ifft_iq(
 
     return MC_OK;
 }
+
+static void normalize_quantize(
+    const mc_complex_t *input,
+    mc_complex_i16_t *output,
+    uint32_t num_samples)
+{
+    uint32_t i;
+    float peak = 0.0f;
+    float scale;
+
+    for (i = 0; i < num_samples; i++) {
+        float ai = input[i].i;
+        float aq = input[i].q;
+        if (ai < 0.0f) ai = -ai;
+        if (aq < 0.0f) aq = -aq;
+        if (ai > peak) peak = ai;
+        if (aq > peak) peak = aq;
+    }
+
+    scale = (peak > 1e-12f) ? 32767.0f / peak : 1.0f;
+
+    for (i = 0; i < num_samples; i++) {
+        float vi = input[i].i * scale + 0.5f;
+        float vq = input[i].q * scale + 0.5f;
+        if (vi > 32767.0f) vi = 32767.0f;
+        if (vi < -32768.0f) vi = -32768.0f;
+        if (vq > 32767.0f) vq = 32767.0f;
+        if (vq < -32768.0f) vq = -32768.0f;
+        output[i].i = (short)vi;
+        output[i].q = (short)vq;
+    }
+}
+
+mc_error_t mc_generate_iq_i16(mc_generator_t *gen, mc_complex_i16_t *output)
+{
+    mc_error_t err;
+    mc_complex_t *tmp;
+
+    if (!gen || !output) return MC_ERR_NULL_PTR;
+
+    tmp = (mc_complex_t *)malloc(sizeof(mc_complex_t) * gen->num_samples);
+    if (!tmp) return MC_ERR_NO_MEMORY;
+
+    err = mc_generate_iq(gen, tmp);
+    if (err == MC_OK) {
+        normalize_quantize(tmp, output, gen->num_samples);
+    }
+
+    free(tmp);
+    return err;
+}
+
+mc_error_t mc_generate_ifft_iq_i16(
+    const mc_complex_t *freq_domain,
+    mc_complex_i16_t *time_domain,
+    uint32_t fft_size)
+{
+    mc_error_t err;
+    mc_complex_t *tmp;
+
+    if (!freq_domain || !time_domain || fft_size == 0) return MC_ERR_NULL_PTR;
+
+    tmp = (mc_complex_t *)malloc(sizeof(mc_complex_t) * fft_size);
+    if (!tmp) return MC_ERR_NO_MEMORY;
+
+    err = mc_generate_ifft_iq(freq_domain, tmp, fft_size);
+    if (err == MC_OK) {
+        normalize_quantize(tmp, time_domain, fft_size);
+    }
+
+    free(tmp);
+    return err;
+}

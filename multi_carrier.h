@@ -33,6 +33,14 @@ typedef struct {
 } mc_complex_t;
 
 /**
+ * @brief IQ复数类型 (归一化 int16)
+ */
+typedef struct {
+    short i;    /**< I分量, 范围 ±32767 */
+    short q;    /**< Q分量, 范围 ±32767 */
+} mc_complex_i16_t;
+
+/**
  * @brief 单个频率配置
  */
 typedef struct {
@@ -130,6 +138,28 @@ mc_error_t mc_reset(mc_generator_t *gen);
 mc_error_t mc_generate_ifft_iq(
     const mc_complex_t *freq_domain,
     mc_complex_t *time_domain,
+    uint32_t fft_size);
+
+/**
+ * @brief 生成一帧归一化 int16 IQ 复信号 (LUT 法)
+ * @param gen 生成器句柄
+ * @param output 输出缓冲区(mc_complex_i16_t数组)
+ * @return 错误码
+ * @note 自动按帧峰值归一化到 ±32767，最大化动态范围
+ */
+mc_error_t mc_generate_iq_i16(mc_generator_t *gen, mc_complex_i16_t *output);
+
+/**
+ * @brief 通过 IFFT 生成归一化 int16 IQ 复信号 (等间隔载波)
+ * @param freq_domain 频域复数符号数组
+ * @param time_domain 时域 int16 IQ 输出数组
+ * @param fft_size IFFT 点数
+ * @return 错误码
+ * @note 自动按帧峰值归一化到 ±32767
+ */
+mc_error_t mc_generate_ifft_iq_i16(
+    const mc_complex_t *freq_domain,
+    mc_complex_i16_t *time_domain,
     uint32_t fft_size);
 
 #ifdef __cplusplus

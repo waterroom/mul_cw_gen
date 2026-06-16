@@ -44,6 +44,36 @@ static void save_iq_csv(const char *filename, const mc_complex_t *signal, uint32
            filename, sample_rate, num_samples, num_freqs);
 }
 
+static void save_iq_i16_csv(const char *filename, const mc_complex_i16_t *signal, uint32_t num_samples, uint32_t sample_rate, const mc_frequency_t *freqs, uint32_t num_freqs)
+{
+    FILE *fp = fopen(filename, "w");
+    if (!fp) {
+        printf("Error: Cannot open %s for writing\n", filename);
+        return;
+    }
+    
+    fprintf(fp, "# Metadata\n");
+    fprintf(fp, "# sample_rate=%u Hz\n", sample_rate);
+    fprintf(fp, "# num_samples=%u\n", num_samples);
+    fprintf(fp, "# num_frequencies=%u\n", num_freqs);
+    fprintf(fp, "# frequencies: ");
+    for (uint32_t i = 0; i < num_freqs; i++) {
+        if (i > 0) fprintf(fp, ", ");
+        fprintf(fp, "%.0f Hz(amp=%.2f)", freqs[i].freq_hz, freqs[i].amplitude);
+    }
+    fprintf(fp, "\n");
+    fprintf(fp, "# format: int16 normalized\n");
+    
+    fprintf(fp, "sample,time_ms,i,q\n");
+    for (uint32_t i = 0; i < num_samples; i++) {
+        float time_ms = (float)i / sample_rate * 1000.0f;
+        fprintf(fp, "%u,%.6f,%d,%d\n", i, time_ms, (int)signal[i].i, (int)signal[i].q);
+    }
+    fclose(fp);
+    printf("Saved: %s (sample_rate=%u Hz, num_samples=%u, num_frequencies=%u, format=int16)\n", 
+           filename, sample_rate, num_samples, num_freqs);
+}
+
 int main(int argc, char *argv[])
 {
     printf("=== LUT vs IFFT Comparison ===\n");
@@ -52,6 +82,7 @@ int main(int argc, char *argv[])
     uint32_t fft_size = sample_rate / 25000;
     uint32_t num_carriers = 800;
     uint32_t i;
+    clock_t t1, t2;
     
     mc_frequency_t *frequencies = (mc_frequency_t *)malloc(sizeof(mc_frequency_t) * num_carriers);
     for (i = 0; i < num_carriers; i++) {
@@ -88,10 +119,19 @@ int main(int argc, char *argv[])
         return 1;
     }
     
-    clock_t t1 = clock();
+    t1 = clock();
     mc_generate_iq(gen, lut_output);
-    clock_t t2 = clock();
+    t2 = clock();
     double lut_time = (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC;
+    
+    /* LUT int16 */
+    mc_complex_i16_t *lut_i16 = (mc_complex_i16_t *)malloc(sizeof(mc_complex_i16_t) * fft_size);
+    if (!lut_i16) { printf("Error: malloc failed\n"); free(frequencies); free(lut_output); mc_destroy(gen); return 1; }
+    t1 = clock();
+    mc_generate_iq_i16(gen, lut_i16);
+    t2 = clock();
+    double lut_i16_time = (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC;
+    
     mc_destroy(gen);
     
     /* ---- Method 2: IFFT ---- */
@@ -99,7 +139,7 @@ int main(int argc, char *argv[])
     mc_complex_t *ifft_output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * fft_size);
     if (!freq_domain || !ifft_output) {
         printf("Error: malloc failed\n");
-        free(frequencies); free(lut_output); free(freq_domain); free(ifft_output);
+        free(frequencies); free(lut_output); free(lut_i16); free(freq_domain); free(ifft_output);
         return 1;
     }
     
@@ -120,9 +160,18 @@ int main(int argc, char *argv[])
     
     if (err != MC_OK) {
         printf("Error: mc_generate_ifft_iq failed with code %d\n", err);
-        free(frequencies); free(lut_output); free(freq_domain); free(ifft_output);
+        free(frequencies); free(lut_output); free(lut_i16); free(freq_domain); free(ifft_output);
         return 1;
     }
+    
+    /* ---- Generate IFFT int16 ---- */
+    mc_complex_i16_t *ifft_i16 = (mc_complex_i16_t *)malloc(sizeof(mc_complex_i16_t) * fft_size);
+    if (!ifft_i16) {
+        printf("Error: malloc failed\n");
+        free(frequencies); free(lut_output); free(lut_i16); free(freq_domain); free(ifft_output);
+        return 1;
+    }
+    mc_generate_ifft_iq_i16(freq_domain, ifft_i16, fft_size);
     
     /* ---- Compare ---- */
     float max_diff = 0.0f;
@@ -133,18 +182,22 @@ int main(int argc, char *argv[])
         if (dq > max_diff) max_diff = dq;
     }
     
-    printf("\nLUT  time: %.2f ms\n", lut_time);
-    printf("IFFT time: %.2f ms\n", ifft_time);
+    printf("\nLUT  float time: %.2f ms  int16 time: %.2f ms\n", lut_time, lut_i16_time);
+    printf("IFFT float time: %.2f ms\n", ifft_time);
     if (ifft_time > 0.0) {
         printf("Speedup: %.1fx\n", lut_time / ifft_time);
     }
     printf("Max difference: %.2e\n", max_diff);
     
-    /* Save both CSVs */
+    /* Save CSVs */
     save_iq_csv("test5_lut_iq.csv", lut_output, fft_size,
                 sample_rate, frequencies, num_carriers);
     save_iq_csv("test5_ifft_iq.csv", ifft_output, fft_size,
                 sample_rate, frequencies, num_carriers);
+    save_iq_i16_csv("test5_lut_iq_i16.csv", lut_i16, fft_size,
+                    sample_rate, frequencies, num_carriers);
+    save_iq_i16_csv("test5_ifft_iq_i16.csv", ifft_i16, fft_size,
+                    sample_rate, frequencies, num_carriers);
     
     if (max_diff < 1.0e-3f) {
         printf("PASSED\n");
@@ -154,8 +207,10 @@ int main(int argc, char *argv[])
     
     free(frequencies);
     free(lut_output);
+    free(lut_i16);
     free(freq_domain);
     free(ifft_output);
+    free(ifft_i16);
     
     printf("\nRun: python plot_multi_carrier_iq.py\n");
     return 0;
