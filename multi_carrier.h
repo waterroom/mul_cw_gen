@@ -120,6 +120,18 @@ mc_error_t mc_update_sample_rate(mc_generator_t *gen, uint32_t sample_rate);
  */
 mc_error_t mc_reset(mc_generator_t *gen);
 
+/**
+ * @brief 通过 IFFT 生成等间隔多载波 IQ 复信号
+ * @param freq_domain 频域复数符号数组(长度 fft_size)
+ * @param time_domain 时域 IQ 输出数组(长度 fft_size)
+ * @param fft_size IFFT 点数
+ * @return 错误码
+ */
+mc_error_t mc_generate_ifft_iq(
+    const mc_complex_t *freq_domain,
+    mc_complex_t *time_domain,
+    uint32_t fft_size);
+
 #ifdef __cplusplus
 }
 #endif

@@ -177,6 +177,117 @@ static void test_ofdm_like(void)
 }
 
 /**
+ * @brief 测试5：LUT 与 IFFT 方法对比
+ */
+static void test_ifft_comparison(void)
+{
+    printf("\n=== Test 5: LUT vs IFFT Comparison ===\n");
+    
+    uint32_t sample_rate = 800000000;
+    uint32_t fft_size = 1600;             /* 800 MHz / 500 kHz */
+    uint32_t num_carriers = 800;
+    uint32_t i;
+    
+    mc_frequency_t *frequencies = (mc_frequency_t *)malloc(sizeof(mc_frequency_t) * num_carriers);
+    for (i = 0; i < num_carriers; i++) {
+        frequencies[i].freq_hz = 10000000.0f + i * 500000.0f;
+        frequencies[i].amplitude = 1.0f / num_carriers;
+        frequencies[i].phase_rad = (float)i * i / num_carriers * (float)M_PI;
+    }
+    
+    printf("Parameters: sample_rate=%u Hz, fft_size=%u, active_carriers=%u\n",
+           sample_rate, fft_size, num_carriers);
+    printf("Subcarrier spacing: 500 kHz, first carrier: 10 MHz\n");
+    
+    /* ---- Method 1: LUT ---- */
+    mc_config_t config = {
+        .sample_rate = sample_rate,
+        .num_samples = fft_size,
+        .num_frequencies = num_carriers,
+        .frequencies = frequencies
+    };
+    
+    mc_generator_t *gen = NULL;
+    mc_complex_t *lut_output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * fft_size);
+    if (!lut_output) {
+        printf("Error: malloc failed\n");
+        free(frequencies);
+        return;
+    }
+    if (mc_create(&gen, &config) != MC_OK) {
+        printf("Error: Failed to create generator\n");
+        free(frequencies);
+        free(lut_output);
+        return;
+    }
+    
+    clock_t t1 = clock();
+    mc_generate_iq(gen, lut_output);
+    clock_t t2 = clock();
+    double lut_time = (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC;
+    mc_destroy(gen);
+    
+    /* ---- Method 2: IFFT ---- */
+    mc_complex_t *freq_domain = (mc_complex_t *)malloc(sizeof(mc_complex_t) * fft_size);
+    mc_complex_t *ifft_output = (mc_complex_t *)malloc(sizeof(mc_complex_t) * fft_size);
+    if (!freq_domain || !ifft_output) {
+        printf("Error: malloc failed\n");
+        free(frequencies); free(lut_output); free(freq_domain); free(ifft_output);
+        return;
+    }
+    
+    memset(freq_domain, 0, sizeof(mc_complex_t) * fft_size);
+    for (i = 0; i < num_carriers; i++) {
+        uint32_t k = 20 + i;  /* bin index: 10 MHz / 500 kHz = 20 */
+        float amp = 1.0f / num_carriers;
+        float phase = (float)i * i / num_carriers * (float)M_PI;
+        freq_domain[k].i = (float)fft_size * amp * cosf(phase);
+        freq_domain[k].q = (float)fft_size * amp * sinf(phase);
+    }
+    
+    t1 = clock();
+    mc_error_t err = mc_generate_ifft_iq(freq_domain, ifft_output, fft_size);
+    t2 = clock();
+    double ifft_time = (double)(t2 - t1) * 1000.0 / CLOCKS_PER_SEC;
+    
+    if (err != MC_OK) {
+        printf("Error: mc_generate_ifft_iq failed with code %d\n", err);
+        free(frequencies); free(lut_output); free(freq_domain); free(ifft_output);
+        return;
+    }
+    
+    /* ---- Compare ---- */
+    float max_diff = 0.0f;
+    for (i = 0; i < fft_size; i++) {
+        float di = fabsf(lut_output[i].i - ifft_output[i].i);
+        float dq = fabsf(lut_output[i].q - ifft_output[i].q);
+        if (di > max_diff) max_diff = di;
+        if (dq > max_diff) max_diff = dq;
+    }
+    
+    printf("\nMethod 1 (LUT):  %.2f ms\n", lut_time);
+    printf("Method 2 (IFFT): %.2f ms\n", ifft_time);
+    if (ifft_time > 0.0) {
+        printf("Speedup: %.1fx\n", lut_time / ifft_time);
+    }
+    printf("Max difference between LUT and IFFT: %.2e\n", max_diff);
+    
+    save_iq_csv("test5_ifft_comparison.csv", ifft_output, fft_size,
+                sample_rate, frequencies, num_carriers);
+    
+    if (max_diff < 1.0e-3f) {
+        printf("Test 5 PASSED\n");
+    } else {
+        printf("Test 5 FAILED (diff too large)\n");
+    }
+    
+    free(frequencies);
+    free(lut_output);
+    free(freq_domain);
+    free(ifft_output);
+}
+
+/**
  * @brief 主测试函数
  */
 int main(int argc, char *argv[])
@@ -187,6 +298,7 @@ int main(int argc, char *argv[])
     
     test_basic_three_frequency();
     test_ofdm_like();
+    test_ifft_comparison();
     
     printf("\n=== All Tests Completed ===\n");
     printf("CSV files saved with metadata (sample_rate, num_samples, frequencies)\n");

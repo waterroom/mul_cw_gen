@@ -176,6 +176,7 @@ def main():
     csv_files = [
         'test1_three_freq_iq.csv',
         'test4_ofdm_signal_iq.csv',
+        'test5_ifft_comparison.csv',
     ]
     
     print("Plotting multi-carrier IQ test signals with metadata...")

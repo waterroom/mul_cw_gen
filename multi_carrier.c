@@ -5,6 +5,7 @@
  */
 
 #include "multi_carrier.h"
+#include "kiss_fft.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -686,5 +687,52 @@ mc_error_t mc_reset(mc_generator_t *gen)
         gen->phases[i] = gen->frequencies[i].phase_rad;
     }
     
+    return MC_OK;
+}
+
+mc_error_t mc_generate_ifft_iq(
+    const mc_complex_t *freq_domain,
+    mc_complex_t *time_domain,
+    uint32_t fft_size)
+{
+    kiss_fft_cfg cfg;
+    kiss_fft_cpx *in;
+    kiss_fft_cpx *out;
+    uint32_t i;
+
+    if (!freq_domain || !time_domain || fft_size == 0) {
+        return MC_ERR_NULL_PTR;
+    }
+
+    cfg = kiss_fft_alloc((int)fft_size, 1, NULL, NULL);
+    if (!cfg) {
+        return MC_ERR_NO_MEMORY;
+    }
+
+    in = (kiss_fft_cpx *)KISS_FFT_MALLOC(sizeof(kiss_fft_cpx) * fft_size);
+    out = (kiss_fft_cpx *)KISS_FFT_MALLOC(sizeof(kiss_fft_cpx) * fft_size);
+    if (!in || !out) {
+        KISS_FFT_FREE(in);
+        KISS_FFT_FREE(out);
+        kiss_fft_free(cfg);
+        return MC_ERR_NO_MEMORY;
+    }
+
+    for (i = 0; i < fft_size; i++) {
+        in[i].r = freq_domain[i].i;
+        in[i].i = freq_domain[i].q;
+    }
+
+    kiss_fft(cfg, in, out);
+
+    for (i = 0; i < fft_size; i++) {
+        time_domain[i].i = out[i].r / (float)fft_size;
+        time_domain[i].q = out[i].i / (float)fft_size;
+    }
+
+    KISS_FFT_FREE(in);
+    KISS_FFT_FREE(out);
+    kiss_fft_free(cfg);
+
     return MC_OK;
 }
