@@ -1,0 +1,15 @@
+# Build artifacts
+*.exe
+*.obj
+*.o
+*.lib
+*.dll
+
+# Test output data
+*.csv
+*.png
+*.txt
+
+# IDE
+.vscode/
+.idea/
